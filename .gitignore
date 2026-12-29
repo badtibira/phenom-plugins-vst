@@ -1,0 +1,6 @@
+build/
+*.vst3/
+*.exe
+*.zip
+.vs/
+.vscode/
