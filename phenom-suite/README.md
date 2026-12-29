@@ -32,9 +32,17 @@ The suite uses the installed plugins, so updating them updates the suite. The se
 
 ## Updates
 
-Phenom Suite looks in the folder you ran the installer from. When a newer `Phenom-Plugins-Setup.exe` and its
-`version.txt` are there, an **Update** button appears at the top. Click it, close FL Studio when the installer asks, and
-click Retry. Nothing goes over the internet. Projects saved with an older version keep their sound.
+When a newer version is out, an **Update** button appears at the top of Phenom Suite. Click it and choose **Download it from
+GitHub**. When the button says **Install**, save your song and click it. Close FL Studio when the installer asks, then click
+Retry. Projects saved with an older version keep their sound.
+
+The suite looks at the [releases on GitHub](https://github.com/badtibira/phenom-plugins-vst/releases) when its window
+opens, at most every six hours. It only reads a small file with the newest version number, and sends nothing about you or your
+projects. It downloads nothing until you ask, and checks that the file arrived unchanged before running it. To check by
+hand, or to turn the automatic check off, click the version number at the top right.
+
+It also looks in the folder you last ran the installer from, so a newer `Phenom-Plugins-Setup.exe` with its `version.txt`
+works without the internet.
 
 ## A song with the separate plugins
 
@@ -81,4 +89,5 @@ folder it is in. `-DSUITE_TESTS=ON` adds `suite_test`; put it three folders belo
 `plugins/t/a/b/suite_test`. The plugins must all be built from the same `Link.h`.
 
 For a release, raise the version in `CMakeLists.txt`, build, run `installer.nsi` with the same version, and write `version.txt`:
-the version, the SHA-256 of the installer, and one line about what is new.
+the version, the SHA-256 of the installer, and one line about what is new. Tag the GitHub release `v` plus the version and attach
+both files under the same names.

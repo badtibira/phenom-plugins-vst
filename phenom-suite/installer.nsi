@@ -1,6 +1,7 @@
 ; makensis -DPLUGINS=<folder holding all .vst3 folders> -DOUT=<installer path> -DVERSION=<version> installer.nsi
 ; Installs or updates every Phenom plugin at once.
 !include "x64.nsh"
+!include "FileFunc.nsh"
 Target amd64-unicode
 Name "Phenom Plugins"
 OutFile "${OUT}"
@@ -89,7 +90,13 @@ Section
   WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "DisplayName" "Phenom Plugins"
   WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "Publisher" "Phenom Technology"
   WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "Source" "$EXEDIR"     ; Phenom Suite looks here for newer versions
+  ; Phenom Suite looks in this folder for newer versions. An update it downloaded itself runs from a temporary folder, so that one doesn't count.
+  ${GetParameters} $2
+  ClearErrors
+  ${GetOptions} $2 "/UPDATE" $3
+  ${If} ${Errors}
+    WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "Source" "$EXEDIR"
+  ${EndIf}
   WriteRegStr HKLM "${UNKEY}\PhenomPlugins" "UninstallString" '"$PROGRAMFILES64\Phenom Plugins\Uninstall.exe"'
 SectionEnd
 

@@ -1,6 +1,5 @@
 #include "Processor.h"
 #include "Look.h"
-#include "Update.h"
 #include <BinaryData.h>
 
 namespace ps
@@ -89,6 +88,7 @@ public:
         {
             for (juce::Component* c : { (juce::Component*) &inLevel, (juce::Component*) &inRoute, (juce::Component*) &inMeter }) { addAndMakeVisible (c); page.push_back (c); } inRoute.addItemList ({ "Mix", "Phenom Voice", "Phenom Metal" }, 1); boxLink = std::make_unique<BoxLink> (p.state, Processor::ids()[in_route], inRoute); dialLinks.add (new SliderLink (p.state, Processor::ids()[in_level], inLevel)); inLevel.setDoubleClickReturnValue (true, 0.8); inLevel.setPopupDisplayEnabled (true, false, nullptr); inRoute.setTooltip ("Where the sound of this mixer track goes");
         }
+        addAndMakeVisible (about); about.setTooltip ("Version and updates"); about.onClick = [this] { aboutMenu(); };
         addChildComponent (update); update.onClick = [this] { updateMenu(); }; update.setColour (juce::TextButton::textColourOffId, colour::copper);
         setSize (W, H); show (p.page);
     }
@@ -97,7 +97,7 @@ public:
     void resized() override
     {
         int x = 150; for (int i = 0; i < tabs.size(); ++i) { const int w = i == 0 ? 90 : i == tabs.size() - 2 ? 116 : 100; tabs[i]->setBounds (x, 13, w, 30); x += w + 6; }
-        update.setBounds (906, 13, 136, 30); const int y = headH + 18; start.setBounds (20, y, 200, 36); fresh.setBounds (230, y, 110, 36); play.setBounds (350, y, 90, 36); share.setBounds (450, y, 170, 36);
+        update.setBounds (904, 13, 142, 30); about.setBounds (W - 220, 29, 200, 20); const int y = headH + 18; start.setBounds (20, y, 200, 36); fresh.setBounds (230, y, 110, 36); play.setBounds (350, y, 90, 36); share.setBounds (450, y, 170, 36);
         for (int i = 0; i < numSlots; ++i) rows[i]->setBounds (20, rowsTop() + i * rowStep(), W - 40, rowStep() - 8);
         const int in = rowsTop() + numSlots * rowStep(); inRoute.setBounds (626, in + 14, 124, 28); inLevel.setBounds (858, in + 14, 130, 28); inMeter.setBounds (1136, in + 24, 34, 8);
         const int top = H - 270 + 44; for (int m = 0; m < numMacros; ++m) { dials[m]->setBounds (38 + m * 126, top + 40, 92, 92); names[m]->setBounds (28 + m * 126, top + 144, 116, 44); } master.setBounds (1070, top + 40, 96, 92); out.setBounds (1066, top + 162, 104, 8);
@@ -106,7 +106,7 @@ public:
     {
         g.fillAll (colour::chassis); g.setColour (colour::panel); g.fillRect (0, 0, W, headH);
         const float size = g.getInternalContext().getPhysicalPixelScaleFactor(); g.setImageResamplingQuality (Graphics::highResamplingQuality); g.drawImage (logo[size <= 1.2f ? 0 : size <= 2.4f ? 1 : 2], Rectangle<float> (14, 3, 92, 50), juce::RectanglePlacement::centred);
-        g.setColour (colour::copper); g.setFont (font (19, true)); g.drawText (proc.instrument ? "Phenom Suite" : "Phenom Suite FX", W - 170, 7, 150, 24, juce::Justification::centredRight, false); g.setColour (colour::soft); g.setFont (font (13)); g.drawText (JucePlugin_VersionString, W - 170, 31, 150, 16, juce::Justification::centredRight, false);
+        g.setColour (colour::copper); g.setFont (font (19, true)); g.drawText (proc.instrument ? "Phenom Suite" : "Phenom Suite FX", W - 170, 7, 150, 24, juce::Justification::centredRight, false);
         if (current >= 0) return;
         g.setColour (colour::ink); g.setFont (font (20, true)); g.drawText (song, 640, headH + 14, W - 660, 26, juce::Justification::centredRight, true); g.setColour (colour::soft); g.setFont (font (15)); g.drawText (status, 640, headH + 38, W - 660, 20, juce::Justification::centredRight, true);
         const int y = rowsTop() - 24; g.setFont (font (14)); auto head = [&] (const char* t, int x) { g.drawText (t, x + 20, y, 160, 20, juce::Justification::centredLeft, false); };
@@ -122,18 +122,31 @@ public:
     void show (int p) { current = p; for (auto* c : page) c->setVisible (p < 0); for (int i = 0; i < tabs.size(); ++i) tabs[i]->setToggleState (i == p + 1, juce::dontSendNotification); repaint(); }
     void tick()
     {
-        if (ticks++ % 1800 == 0) offer (Update::find (JucePlugin_VersionString));      // when the window opens, then once a minute
+        if (ticks++ % 1800 == 0) { local = Update::find (JucePlugin_VersionString); proc.online->check (JucePlugin_VersionString, false); }      // when the window opens, then once a minute
+        if (ticks % 6 == 1) offer();
         if (current >= 0) return; for (auto* r : rows) r->tick(); out.feed (proc.peak.exchange (0)); if (! proc.instrument) inMeter.feed (proc.inPeak.exchange (0));
         String a = "Loading the plugins", b; phenom::SongInfo info; bool alone = false;
         if (proc.rack != nullptr) { a = "No song yet"; if (proc.link->songInfo (info, alone)) { a = String::fromUTF8 (info.keyName); const auto* p = proc.peer (slChords); if (p != nullptr && p->label.isNotEmpty()) a = p->label + " in " + a; b = alone ? "Playing by itself" : "Plays when FL Studio plays, in Song mode"; } }
         if (a != song || b != status) { song = a; status = b; repaint (600, headH, W - 600, 70); } play.setButtonText (alone ? "Stop" : "Play"); play.setToggleState (alone, juce::dontSendNotification);
         for (int m = 0; m < numMacros; ++m) { const auto& x = proc.macros[m]; const bool used = x.to.slot >= 0; const String t = used ? shortName (x.to.slot) + "\n" + x.name : String ("Assign"); if (t != names[m]->getButtonText()) names[m]->setButtonText (t); dials[m]->setEnabled (used); }
     }
-    void offer (const Update& u) { news = u; update.setVisible (u.found()); if (u.found()) { update.setButtonText ("Update to " + u.version); update.setTooltip (u.news); } }
+    void offer()
+    {
+        const auto o = proc.online->latest(); const int st = proc.online->stage; news = o.found() && (! local.found() || Update::newer (o.version, local.version)) ? o : local; update.setVisible (news.found());
+        const String t = news.online && st == Online::downloading ? "Downloading " + String (juce::roundToInt (proc.online->progress * 100)) + "%" : (news.online && st == Online::ready ? "Install " : "Update to ") + news.version; if (t != update.getButtonText()) { update.setButtonText (t); update.setTooltip (news.news); }
+        const String v = String (JucePlugin_VersionString) + (st == Online::checking ? ", checking" : asked && st == Online::unreachable ? ", could not reach GitHub" : asked && st == Online::checked && ! news.found() ? ", up to date" : ""); if (v != about.text) { about.text = v; about.repaint(); }
+    }
     void updateMenu()
     {
-        juce::PopupMenu m; m.setLookAndFeel (&getLookAndFeel()); const bool ready = news.complete(); m.addSectionHeader ("Phenom Plugins " + news.version); if (news.news.isNotEmpty()) m.addItem (news.news, false, false, nullptr);
-        m.addItem (ready ? "Save your song, then start the update" : "The new version is still being copied. Try again in a minute.", ready, false, [f = news.installer] { f.startAsProcess(); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (update).withDeletionCheck (*this));
+        const int st = proc.online->stage; if (news.online && st == Online::downloading) return; const bool fetched = ! news.online || st == Online::ready, whole = fetched && news.complete(); juce::PopupMenu m; m.setLookAndFeel (&getLookAndFeel()); m.addSectionHeader ("Phenom Plugins " + news.version); if (news.news.isNotEmpty()) m.addItem (news.news, false, false, nullptr);
+        if (news.online && ! whole) { if (st == Online::failed) m.addItem ("The download did not arrive in one piece", false, false, nullptr); m.addItem (st == Online::failed ? "Try again" : "Download it from GitHub", [o = proc.online] () mutable { o->download(); }); m.addItem ("Show the release in your browser", [u = proc.online->site + "/tag/v" + news.version] { juce::URL (u).launchInDefaultBrowser(); }); }
+        else m.addItem (whole ? "Save your song, then start the update" : "The new version is still being copied. Try again in a minute.", whole, false, [u = news] { if (u.complete()) u.installer.startAsProcess (u.online ? "/UPDATE" : ""); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (update).withDeletionCheck (*this));
+    }
+    void aboutMenu()
+    {
+        juce::PopupMenu m; m.setLookAndFeel (&getLookAndFeel()); m.addSectionHeader (String ("Phenom Suite ") + JucePlugin_VersionString); m.addItem ("Check for updates now", [this] { asked = true; local = Update::find (JucePlugin_VersionString); proc.online->check (JucePlugin_VersionString, true); });
+        m.addItem ("Check GitHub by itself", true, Online::automatic(), [] { Online::setAutomatic (! Online::automatic()); }); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (about).withDeletionCheck (*this));
     }
     void showSetups()
     {
@@ -147,7 +160,8 @@ public:
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (names[m]).withDeletionCheck (*this), [this, m, t] (int r) { if (r == 1) proc.assign (m, t); if (r == 2) proc.assign (m, {}); });
     }
 private:
-    Update news; juce::TextButton update; int ticks = 0; Processor& proc; int current = -1; String song, status; std::vector<juce::Component*> page;
+    struct About : juce::Button { About() : Button ("Version") {} String text; void paintButton (Graphics& g, bool over, bool) override { g.setColour (over ? colour::ink : colour::soft); g.setFont (font (13)); g.drawText (text, getLocalBounds(), juce::Justification::centredRight, false); } } about;
+    Update news, local; bool asked = false; juce::TextButton update; int ticks = 0; Processor& proc; int current = -1; String song, status; std::vector<juce::Component*> page;
     juce::OwnedArray<juce::TextButton> tabs, names; juce::TextButton start { "Starting points" }, fresh { "New song" }, play { "Play" }, share { "Share out the parts" }; juce::OwnedArray<Row> rows; juce::OwnedArray<Dial> dials; Dial master { colour::electric }; Meter out { colour::electric }, inMeter { colour::electric };
     Fader inLevel { colour::electric, false }; juce::ComboBox inRoute; juce::OwnedArray<SliderLink> dialLinks; std::unique_ptr<BoxLink> boxLink;
     const juce::Image logo[3] { juce::ImageCache::getFromMemory (BinaryData::logo_160_png, BinaryData::logo_160_pngSize), juce::ImageCache::getFromMemory (BinaryData::logo_320_png, BinaryData::logo_320_pngSize), juce::ImageCache::getFromMemory (BinaryData::logo_640_png, BinaryData::logo_640_pngSize) };

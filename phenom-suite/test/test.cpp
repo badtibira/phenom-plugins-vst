@@ -126,9 +126,17 @@ int main (int argc, char** argv)
             else { int wrong = 0, n = 0; juce::String first; for (auto& l : juce::StringArray::fromLines (list.loadFileAsString())) if (l.containsChar ('=')) { ++n; const auto k = l.upToLastOccurrenceOf ("=", false, false); if (std::abs (now[k].getFloatValue() - l.fromLastOccurrenceOf ("=", false, false).getFloatValue()) > 0.002f) { ++wrong; first << k << " " << l.fromLastOccurrenceOf ("=", false, false) << ">" << now[k] << "; "; } } check (n > 10 && wrong == 0, juce::String (s.name) + ": " + juce::String (n) + " settings, " + juce::String (wrong) + " different " + first.substring (0, 200)); }
         }
     }
+    if (what == "online")       // <address of a releases folder> [good|broken|away]
+    {
+        const juce::String way (argc > 3 ? argv[3] : "good"); Online::target().deleteFile(); { Online o; o.site = arg; auto wait = [&] { for (int i = 0; i < 400 && (o.stage == Online::checking || o.stage == Online::downloading); ++i) pump (50); }; o.check ("1.1.0", true); wait(); auto u = o.latest();
+        if (way == "away") check (o.stage == Online::unreachable && ! u.found(), "quiet when it can't be reached");
+        else { check (o.stage == Online::checked && u.found() && u.online, "finds " + u.version + ": " + u.news); o.download(); wait(); if (way == "good") check (o.stage == Online::ready && u.complete(), "downloaded and whole, " + juce::String (u.installer.getSize() / 1024) + " kB"); else check (o.stage == Online::failed && ! u.installer.exists() && ! u.installer.withFileExtension ("part").exists(), "a wrong file is refused and removed"); } }
+        const auto t = juce::Time::getMillisecondCounter(); { Online o; o.site = arg; o.check ("1.1.0", true); pump (20); } check (juce::Time::getMillisecondCounter() - t < 3000, "closing during a check is quick"); { Online o; o.site = arg; o.check ("99.0", true); for (int i = 0; i < 100 && o.stage == Online::checking; ++i) pump (50); check (! o.latest().found(), "nothing when up to date"); }
+        const bool was = Online::automatic(); Online::setAutomatic (false); { Online o; o.site = arg; o.check ("1.1.0", false); check (o.stage == Online::idle, "the switch turns it off"); } Online::setAutomatic (was);
+    }
     if (what == "show")     // opens the window on page <arg> for a while, playing
     {
-        struct Window : juce::DocumentWindow { Window() : DocumentWindow ("suite", juce::Colours::black, 0) {} void closeButtonPressed() override {} } w; auto h = std::make_unique<Host> (what == "show" && argc <= 3); h->p.page = arg.getIntValue(); h->ready(); std::unique_ptr<juce::AudioProcessorEditor> e (h->p.createEditor()); w.setUsingNativeTitleBar (false); w.setTitleBarHeight (0); w.setDropShadowEnabled (false); w.setContentNonOwned (e.get(), true); w.setTopLeftPosition (0, 0); w.setVisible (true);
+        struct Window : juce::DocumentWindow { Window() : DocumentWindow ("suite", juce::Colours::black, 0) {} void closeButtonPressed() override {} } w; auto h = std::make_unique<Host> (argc <= 3 || juce::String (argv[3]) != "fx"); h->p.page = arg.getIntValue(); if (argc > 4) h->p.online->site = argv[4]; h->ready(); std::unique_ptr<juce::AudioProcessorEditor> e (h->p.createEditor()); w.setUsingNativeTitleBar (false); w.setTitleBarHeight (0); w.setDropShadowEnabled (false); w.setContentNonOwned (e.get(), true); w.setTopLeftPosition (0, 0); w.setVisible (true);
         for (int i = 0; i < 160; ++i) { h->run (0.05); redraw (w); pump (50); } std::cout << "window " << e->getWidth() << "x" << e->getHeight() << std::endl; w.clearContentComponent(); e.reset(); pump (100); h.reset();
     }
     std::cout << (failures ? "FAILED" : "passed") << std::endl; return failures != 0;

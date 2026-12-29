@@ -1,3 +1,3 @@
-1.1.0
-adef029a6648f7534926c60f3bac01336b362df3218c2bd00c30deb0dfef9595
-Phenom Suite: all the plugins in one window
+1.2.0
+874f74d23bd0109e75473bd7a61ce5ea0395ba522b80b5970ff04721a4a09cd0
+Phenom Suite finds new versions online

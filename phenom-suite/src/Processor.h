@@ -1,5 +1,6 @@
 #pragma once
 #include "Rack.h"
+#include "Update.h"
 #include <deque>
 
 namespace ps
@@ -63,6 +64,7 @@ public:
     juce::RangedAudioParameter& param (int p) const { return *params[p]; }
     static const juce::StringArray& ids();
     std::atomic<float> peaks[numSlots], inPeak { 0 }, peak { 0 };
+    juce::SharedResourcePointer<Online> online;                 // idle until a window opens
     int page = -1;                                              // the open tab: -1 is the rack
 
 private:
